@@ -21,7 +21,11 @@ data/audios/*.m4a ─► [worker] faster-whisper ─► transcrição ─► [cl
 Este projeto traz uma skill (`.claude/skills/audio-poc`) que ensina o Claude Code a instalar, rodar e testar a PoC.
 
 1. Instale o **Docker Desktop** (docker.com) e deixe-o aberto.
-2. Descompacte o projeto (ou clone o repositório) e abra a pasta no **Claude Code**: no app desktop, aba Code, ou `claude` no terminal dentro da pasta.
+2. Clone o repositório e abra a pasta no **Claude Code**: no app desktop, aba Code, ou `claude` no terminal dentro da pasta.
+   ```powershell
+   git clone https://github.com/Palomapsj/POCTranscricao.git
+   cd POCTranscricao
+   ```
 3. Peça: **`/audio-poc`**, ou simplesmente *"configure e teste a PoC de áudio"*.
 
 O Claude verifica o Docker, cria o `.env`, sobe os containers, roda o teste com os 4 áudios de amostra
@@ -38,7 +42,7 @@ cole a chave você mesmo no `.env`. Nunca mande a chave no chat.
 ## Subindo
 
 ```powershell
-cd audio-classifier-poc
+cd POCTranscricao
 copy .env.example .env          # edite e coloque ANTHROPIC_API_KEY
 docker compose up -d --build
 docker compose exec ollama ollama pull qwen3:8b     # só para a opção A (~5 GB)
