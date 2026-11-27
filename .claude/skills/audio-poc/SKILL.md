@@ -1,50 +1,58 @@
 ---
 name: audio-poc
-description: Instala, sobe, testa e diagnostica a PoC de classificação de áudio deste projeto (faster-whisper + Claude Haiku ou Ollama/Qwen, fila em Postgres, tudo em Docker). Use quando o usuário pedir para configurar, rodar, subir, testar, avaliar, validar ou desligar a PoC; para processar um áudio dele; para trocar a lista de perguntas; ou quando algo da PoC der erro.
+description: Instala, sobe, testa e diagnostica a PoC de auditoria de segurança alimentar por áudio deste projeto (faster-whisper + Claude Haiku ou Ollama/Qwen; cada áudio classifica um item do questionário Accor/SULTS como Não conforme, Parcial, Conforme ou Não se aplica, e gera a nota da auditoria). Use quando o usuário pedir para configurar, rodar, subir, testar, avaliar, gerar relatório ou desligar a PoC; para processar um áudio de auditoria; para ajustar itens/critérios do questionário; ou quando algo da PoC der erro.
 ---
 
-# PoC de classificação de áudio
+# PoC de auditoria por áudio
 
-O usuário grava um áudio. O **faster-whisper** (`large-v3-turbo`, CPU, local) transcreve, e um LLM
-identifica quais perguntas de `data/perguntas.json` o áudio responde, com resposta, evidência e confiança.
-Há dois classificadores, com o mesmo prompt e o mesmo schema, para comparação:
+O auditor grava **um áudio por item** do questionário *Relatório de Auditoria em Segurança Alimentar, Rede
+Accor*. O **faster-whisper** (`large-v3-turbo`, CPU, local) transcreve, e um LLM classifica o item como
+`nao_conforme`, `parcial`, `conforme` ou `nao_se_aplica`, escrevendo o comentário. Vários áudios formam uma
+**auditoria**, e o comando `relatorio` calcula a nota.
 
-- `ollama`: 100% local (Qwen3 8B). Não precisa de chave e é gratuito, mas fica mais lento em CPU.
-- `claude`: Claude Haiku 5.5 via API. Precisa de `ANTHROPIC_API_KEY` e custa ~US$ 0,001 por áudio.
+- **Questionário:** `data/perguntas.json`, com 123 itens pontuáveis (seções 1 a 21) e 7.800 pontos. Cada item
+  tem `id`, `secao`, `texto`, `pontos` (as chaves presentes dizem quais opções existem; sem `parcial` = não há
+  Parcial), `nao_se_aplica` (false = não permite NA) e, opcionalmente, `criterio`. A seção 22 (Plastic Free,
+  sem pontos) ficou de fora.
+- **Nota:** pontos obtidos ÷ pontos possíveis dos itens avaliados. **NA sai do total.** Itens sem áudio não
+  entram. Se um item tiver mais de um áudio, vale o último.
+- **Modos:** com `--pergunta <id>` o item é informado e a IA só decide o status. Sem `--pergunta`, a IA
+  identifica o item entre os 123.
+- **Revisão humana** (`revisar: true`): confiança abaixo de 0,6, status não permitido para o item, ou áudio
+  que não corresponde a nenhum item.
+- **Classificadores:** `ollama` (Qwen3 8B, local, sem chave) e `claude` (Haiku 5.5, precisa de
+  `ANTHROPIC_API_KEY`, ~US$ 0,001 a 0,003 por áudio).
 
-Arquivos principais: `docker-compose.yml`, `worker/app/` (`transcribe.py`, `classify.py`, `worker.py`,
-`enqueue.py`, `evaluate.py`), `data/perguntas.json` (lista de perguntas), `data/amostras/` (4 áudios
-sintéticos com gabarito, para o teste de fumaça). O README.md tem o detalhamento para humanos.
+Arquivos principais: `worker/app/` (`classify.py`, `pontuacao.py`, `perguntas.py`, `enqueue.py`,
+`evaluate.py`, `worker.py`, `transcribe.py`), `data/amostras/` (8 narrações + gabarito). O README.md tem o
+detalhamento para humanos.
 
 ## Regras
 
 - **Nunca peça a chave da Anthropic no chat e nunca exiba o conteúdo do `.env`.** Peça ao usuário para colar
-  a chave ele mesmo no `.env`. Para checar se ela existe sem expor o valor, use
-  `grep -c '^ANTHROPIC_API_KEY=sk-' .env` (retorna 1 ou 0).
-- Áudios do usuário podem ter dados pessoais: não copie o conteúdo deles para fora da máquina e não faça
-  commit de `data/audios/`, `data/cache/`, `data/resultados/` nem `.env` (já estão no `.gitignore`).
-- Antes de downloads grandes (imagem + modelo do Whisper ~2 GB; modelo do Ollama ~5 GB), avise o tamanho.
-- Ao rodar comandos `docker compose run` a partir do Claude Code, use `-T` (não há TTY).
-- Rode todos os comandos na raiz do projeto (onde está o `docker-compose.yml`).
-- Responda ao usuário em português, com passos curtos. Explique o resultado, não só mostre o JSON.
+  a chave ele mesmo. Para checar se ela existe sem expor o valor, use `grep -c '^ANTHROPIC_API_KEY=sk-' .env`
+  (retorna 1 ou 0).
+- Áudios e relatórios podem ter dados do cliente: não copie o conteúdo deles para fora da máquina e não faça
+  commit de `data/audios/`, `data/cache/`, `data/resultados/`, `data/esperado.csv` nem `.env` (estão no `.gitignore`).
+- Antes de downloads grandes (imagem + Whisper ~2 GB; modelo do Ollama ~5 GB), avise o tamanho.
+- Ao rodar `docker compose run` a partir do Claude Code, use `-T` (não há TTY).
+- Rode os comandos na raiz do projeto (onde está o `docker-compose.yml`).
+- Responda em português, com passos curtos. Explique o resultado (item, status, pontos, comentário), não só o JSON.
 
 ## 1. Verificar pré-requisitos
 
-1. `docker info` precisa responder. Se der erro de conexão, o Docker Desktop está fechado. Peça ao usuário
-   para abri-lo; se o caminho for conhecido, abra você mesmo e espere o `docker info` responder.
-   Se o Docker não estiver instalado, oriente a instalar o Docker Desktop (docker.com) e pare aqui.
-2. Memória do Docker: `docker info --format '{{.MemTotal}}'`.
-   - Com menos de ~8 GB, use `--classificadores claude` e avise que o Ollama não vai caber.
-   - Com 12 GB ou mais, os dois classificadores funcionam.
-   - Se precisar de mais, oriente: Docker Desktop → Settings → Resources.
+1. `docker info` precisa responder. Se der erro de conexão, o Docker Desktop está fechado: peça para abrir
+   (ou abra você, se souber o caminho) e espere. Se não estiver instalado, oriente a instalar (docker.com) e pare.
+2. Memória do Docker: `docker info --format '{{.MemTotal}}'`. Com menos de ~8 GB, use só o `claude`. Com
+   12 GB ou mais, os dois cabem. Para aumentar: Docker Desktop → Settings → Resources.
 3. Disco livre: ~10 GB.
 
 ## 2. Configurar
 
 1. Se não existir `.env`, copie `.env.example` para `.env`.
-2. Pergunte ao usuário qual classificador ele quer testar:
-   - **Claude**: peça para ele criar a chave em console.anthropic.com → Settings → API Keys (com crédito em
-     Billing) e colar no `.env` em `ANTHROPIC_API_KEY=`. Sugira definir um limite de gasto mensal no console.
+2. Pergunte qual classificador o usuário quer testar:
+   - **Claude**: ele cria a chave em console.anthropic.com → Settings → API Keys (com crédito em Billing) e
+     cola no `.env` em `ANTHROPIC_API_KEY=`. Sugira um limite de gasto mensal no console.
    - **Só local**: troque `CLASSIFICADOR_PADRAO=claude` para `CLASSIFICADOR_PADRAO=ollama` no `.env`.
    - **Os dois** (recomendado para comparar): faça as duas coisas.
 
@@ -52,82 +60,80 @@ sintéticos com gabarito, para o teste de fumaça). O README.md tem o detalhamen
 
 ```bash
 docker compose up -d --build
-docker compose ps            # postgres, ollama e worker devem estar "running"
-```
-
-Se o classificador `ollama` for usado, baixe o modelo uma vez (avise que são ~5 GB):
-
-```bash
-docker compose exec -T ollama ollama pull qwen3:8b
+docker compose ps                                     # postgres, ollama e worker "running"
+docker compose exec -T ollama ollama pull qwen3:8b    # só para o classificador ollama (~5 GB)
 ```
 
 ## 4. Teste de fumaça (amostras)
 
-Copie as amostras para a pasta de trabalho, sem sobrescrever o gabarito do usuário se ele já existir:
-
 ```bash
 cp data/amostras/*.wav data/audios/
 [ -f data/esperado.csv ] || cp data/amostras/esperado.csv data/esperado.csv
-docker compose run --rm -T worker python -m app.evaluate --classificadores ollama   # e/ou claude
+docker compose run --rm -T worker python -m app.evaluate --classificadores ollama --modo ambos   # e/ou claude
 ```
 
-Na primeira execução, o worker baixa o modelo do Whisper (~1,6 GB). Isso é normal.
+Se o `data/esperado.csv` existente não tiver as colunas `arquivo;pergunta;status` (formato antigo), avise o
+usuário e, com o ok dele, substitua pelo das amostras.
 
-**Resultado esperado:** `OK` nos 4 áudios e 100% de acerto exato. Em CPU, cada áudio leva alguns segundos
-de transcrição e de ~15 a 40 s de classificação com o Ollama. Com o Claude, ~2 s por áudio.
+**Resultado esperado:** `OK` nos 8 áudios nos dois modos (item e status 100%). As amostras cobrem os 4 status,
+itens sem Parcial, o item "ao contrário" 7.7 e um NA.
 
-## 5. Processar um áudio do usuário
+Tempos de referência em CPU: transcrição em ~3 a 7 s por áudio (na primeira vez, o Whisper baixa ~1,6 GB).
+Ollama em ~15 s com o item informado, ou ~25 s identificando (o primeiro áudio no modo identificar leva ~2 a
+3 min para carregar o questionário no cache). Claude em ~2 s.
 
-1. Peça para ele copiar o áudio (wav, mp3, m4a, ogg, opus, webm, flac) para `data/audios/`, de preferência
-   com um nome sem espaços nem acentos. Confira o nome com `ls data/audios`.
-2. Enfileire, espere e mostre o resultado:
+## 5. Processar áudios de uma auditoria
+
+1. O usuário copia o áudio (wav, mp3, m4a, ogg, opus, webm, flac) para `data/audios/`, de preferência com um
+   nome sem espaços nem acentos. Confira com `ls data/audios`.
+2. Enfileire (use um nome de auditoria curto, sem espaços, ex.: `hotel-centro-2026-11`):
 
 ```bash
-docker compose run --rm -T worker python -m app.enqueue add <arquivo> --classificador <ollama|claude>
-docker compose run --rm -T worker python -m app.enqueue status
+docker compose run --rm -T worker python -m app.enqueue add <arquivo> --auditoria <nome> [--pergunta <id>] --classificador <ollama|claude>
+docker compose run --rm -T worker python -m app.enqueue status --auditoria <nome>
 docker compose run --rm -T worker python -m app.enqueue show <id>
+docker compose run --rm -T worker python -m app.enqueue relatorio <nome>
 ```
 
-O status passa de `pendente` para `processando` e termina em `concluido` ou `erro`. Repita o `status` a cada
-poucos segundos até terminar.
+Repita o `status` a cada poucos segundos até o job sair de `pendente`/`processando`.
 
-3. Explique o resultado ao usuário em três pontos:
-   - **Transcrição:** está fiel ao que foi falado?
-   - **`itens`:** quais perguntas foram identificadas. Lista vazia é correta quando o áudio não trata de
-     nenhuma pergunta.
-   - **`evidencia`:** o trecho citado sustenta a resposta?
+3. Ao explicar um `show`, confira:
+   - **transcrição fiel?** Se não, o problema está no Whisper;
+   - **item certo?** (só no modo identificar);
+   - **status coerente com a fala?** Lembre que Conforme = situação adequada, mesmo em perguntas escritas
+     ao contrário;
+   - **comentário e evidência** sustentam o status?
+   - **REVISAR**: explique o motivo.
+4. O `relatorio` mostra a nota total e por seção e grava `data/resultados/relatorio_<nome>.csv` com os 123 itens.
 
-   Se a transcrição está errada, o problema está no Whisper. Se a transcrição está certa e a classificação
-   errada, o problema está no prompt ou nas perguntas.
+Sugestões de falas para o usuário gravar:
 
-Sugestões de falas para ele gravar (com a lista de perguntas padrão):
+| Fala | Item | Esperado |
+|---|---|---|
+| "O piso da cozinha está inteiro, sem rachaduras." | 1.1 | conforme |
+| "Tem duas caixas de legumes direto no chão do estoque." | 7.7 | nao_conforme |
+| "A maioria dos ralos tem tampa, mas o da copa está sem." | 1.2 | parcial |
+| "Não tem fritura nesse hotel." | 12.12 | nao_se_aplica |
+| "Achei um leite vencido na geladeira." | 9.7 | nao_conforme (não existe Parcial) |
+| "Vi formigas na bancada de confeitaria." | 18.5 | nao_conforme |
+| "Os colaboradores estão de touca, mas um cozinheiro está sem protetor de barba." | 15.7 | parcial |
 
-| Fala | Esperado |
-|---|---|
-| "Tô tomando o remédio certinho todo dia." | `adesao` |
-| "A entrega atrasou e só tenho remédio para mais dois dias." | `entrega`, `estoque` |
-| "Não senti nenhuma reação ao remédio." | `efeito_colateral` (resposta negativa) |
-| "Fiquei na dúvida se a injeção é na barriga ou na coxa." | `duvida_aplicacao` |
-| "Tô ótima, minha consulta é semana que vem, anota meu e-mail novo." | `bem_estar`, `consulta`, `contato` |
-| "Hoje fez muito calor." | nenhuma |
+## 6. Avaliação de qualidade (áudios reais)
 
-## 6. Avaliação de qualidade (com áudios reais)
+1. De 20 a 30 áudios reais em `data/audios/`. Gabarito em `data/esperado.csv`: `arquivo;pergunta;status`, uma
+   linha por áudio, feito por um humano antes de ver o resultado da IA.
+2. `docker compose run --rm -T worker python -m app.evaluate --modo ambos` (e `--classificadores` conforme a chave).
+3. Interprete o resumo:
+   - **item**: acertou qual item o áudio avalia;
+   - **status**: acertou o status quando o item estava certo;
+   - **tudo**: item e status certos;
+   - **confusões**: ex. `parcial->conforme`;
+   - **nota esp/prev**: nota do gabarito versus a da IA;
+   - **revisar**: quantos foram para revisão.
 
-1. Coloque de 20 a 30 áudios em `data/audios/` e a lista real de perguntas em `data/perguntas.json`
-   (formato `[{"id": "curto_sem_espaco", "texto": "Pergunta?"}]`).
-2. Preencha `data/esperado.csv` (separador `;`, ids separados por vírgula, vazio quando o áudio não responde
-   nenhuma pergunta). O gabarito deve ser feito por um humano antes de ver o resultado da IA.
-3. Rode `docker compose run --rm -T worker python -m app.evaluate` (ou `--classificadores ollama|claude`).
-4. Interprete o resumo:
-   - **recall**: das perguntas esperadas, quantas a IA achou. Recall baixo significa que ela deixa passar.
-   - **precisão**: das perguntas que ela marcou, quantas estavam certas. Precisão baixa significa que inventa.
-   - **exato**: acertou o conjunto inteiro do áudio.
-
-   Metas sugeridas para um MVP: recall ≥ 90% e precisão ≥ 85%. O detalhe de cada áudio fica em
-   `data/resultados/*.csv`.
-5. As transcrições ficam em cache em `data/cache/`, então novas rodadas só refazem a classificação.
-   Mudanças em `perguntas.json` ou `esperado.csv` não exigem rebuild; mudanças em `worker/app/*.py` exigem
-   `docker compose up -d --build worker`.
+   Detalhes em `data/resultados/avaliacao_*.csv`.
+4. Para corrigir um erro recorrente num item, ajuste o `criterio` dele em `data/perguntas.json` (não precisa
+   rebuild). Mudanças em `worker/app/*.py` exigem `docker compose up -d --build worker`.
 
 ## 7. Diagnóstico
 
@@ -135,20 +141,22 @@ Sugestões de falas para ele gravar (com a lista de perguntas padrão):
 |---|---|
 | `error during connect` / `dockerDesktopLinuxEngine` / `Cannot connect to the Docker daemon` | O Docker Desktop está fechado. Abra e espere |
 | `no configuration file provided` | O comando não está na raiz do projeto |
-| `ANTHROPIC_API_KEY não configurada` | A chave não está no `.env`. Depois de colar, rode `docker compose up -d worker` |
-| `401` / `authentication_error` | Chave inválida ou revogada. Gere outra no console |
-| `credit balance is too low` / `400` sobre crédito | Falta crédito em Billing no console |
+| `ANTHROPIC_API_KEY não configurada` | Cole a chave no `.env` e rode `docker compose up -d worker` |
+| `401` / `authentication_error` | Chave inválida ou revogada |
+| `credit balance is too low` | Falta crédito em Billing no console |
 | `Modelo 'qwen3:8b' não encontrado` | `docker compose exec -T ollama ollama pull qwen3:8b` |
-| Ollama com erro de memória ou muito lento | Pouca RAM no Docker. Aumente a memória ou use só o `claude` |
-| Job parado em `pendente` | O worker não está rodando: `docker compose up -d worker` e depois `docker compose logs --tail 50 worker` |
-| `Áudio não encontrado` / `Arquivo não encontrado em data/audios` | Nome diferente: confira com `ls data/audios`, inclusive a extensão |
+| Ollama sem memória ou muito lento | Pouca RAM no Docker. Aumente ou use só o `claude` |
+| `esperado.csv precisa das colunas: arquivo;pergunta;status` | Gabarito no formato antigo. Use o modelo de `data/amostras/esperado.csv` |
+| `status 'x' inválido para o item` (na avaliação) | O gabarito usa uma opção que o item não tem (ex.: parcial no 9.7) |
+| `Pergunta 'x' não existe` | Id errado. Os ids seguem o PDF: `1.1` a `21.4` |
+| Job parado em `pendente` | Worker parado: `docker compose up -d worker` e depois `docker compose logs --tail 50 worker` |
+| `Arquivo não encontrado em data/audios` | Nome diferente: confira com `ls data/audios`, inclusive a extensão |
 | `metadata_errors` no traceback | PyAV incompatível: confirme `av>=11,<16` em `worker/requirements.txt` e rebuild |
-| Porta 5432 ou 11434 em uso | Outro Postgres ou Ollama na máquina: pare-o ou remova o mapeamento `ports` no `docker-compose.yml` (a PoC não precisa das portas expostas) |
-| Detalhe de um erro | `docker compose run --rm -T worker python -m app.enqueue show <id>` ou `docker compose logs --tail 100 worker` |
+| Porta 5432 ou 11434 em uso | Outro Postgres ou Ollama na máquina: pare-o ou remova o mapeamento `ports` no `docker-compose.yml` |
 
 ## 8. Desligar
 
 ```bash
-docker compose down        # mantém os modelos e o banco para a próxima vez
+docker compose down        # mantém modelos e banco
 docker compose down -v     # apaga também os volumes (modelos e banco). Só se o usuário pedir
 ```

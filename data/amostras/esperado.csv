@@ -1,5 +1,9 @@
-arquivo;perguntas
-teste01.wav;adesao,efeito_colateral
-teste02.wav;entrega,estoque
-teste03.wav;
-teste04.wav;efeito_colateral,bem_estar,consulta,contato
+arquivo;pergunta;status
+a01_pisos.wav;1.1;conforme
+a02_piso_camara.wav;7.7;nao_conforme
+a03_ralos.wav;1.2;parcial
+a04_fritura.wav;12.12;nao_se_aplica
+a05_vencido.wav;9.7;nao_conforme
+a06_pragas.wav;18.4;conforme
+a07_lavatorio.wav;15.2;parcial
+a08_registro_temp.wav;19.3;parcial

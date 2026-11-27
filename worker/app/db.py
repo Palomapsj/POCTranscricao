@@ -4,9 +4,18 @@ from psycopg.types.json import Jsonb
 
 from . import config
 
+_MIGRACOES = [
+    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS auditoria TEXT",
+    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS pergunta_id TEXT",
+    "CREATE INDEX IF NOT EXISTS ix_jobs_auditoria ON jobs (auditoria)",
+]
+
 
 def conectar() -> psycopg.Connection:
-    return psycopg.connect(config.DATABASE_URL, row_factory=dict_row, autocommit=True)
+    conn = psycopg.connect(config.DATABASE_URL, row_factory=dict_row, autocommit=True)
+    for sql in _MIGRACOES:  # idempotente: atualiza bancos criados por versões anteriores
+        conn.execute(sql)
+    return conn
 
 
 def pegar_proximo_job(conn: psycopg.Connection) -> dict | None:
@@ -38,8 +47,15 @@ def falhar_job(conn, job_id: int, erro: str, transcricao: str | None = None) -> 
     )
 
 
-def criar_job(conn, audio_path: str, classificador: str) -> int:
+def criar_job(conn, audio_path: str, classificador: str, auditoria: str | None = None,
+              pergunta_id: str | None = None) -> int:
     return conn.execute(
-        "INSERT INTO jobs (audio_path, classificador) VALUES (%s, %s) RETURNING id",
-        (audio_path, classificador),
+        "INSERT INTO jobs (audio_path, classificador, auditoria, pergunta_id) VALUES (%s, %s, %s, %s) RETURNING id",
+        (audio_path, classificador, auditoria, pergunta_id),
     ).fetchone()["id"]
+
+
+def jobs_da_auditoria(conn, auditoria: str) -> list[dict]:
+    return conn.execute(
+        "SELECT * FROM jobs WHERE auditoria = %s ORDER BY id", (auditoria,)
+    ).fetchall()

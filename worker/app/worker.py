@@ -23,9 +23,10 @@ def processar(conn, job: dict) -> None:
             raise FileNotFoundError(f"Áudio não encontrado: {audio}")
         transcricao, seg_stt = transcrever(audio)
         perguntas = carregar_perguntas()  # recarrega a cada job: dá para editar a lista sem reiniciar
-        clf = classificar(job["classificador"], perguntas, transcricao)
+        clf = classificar(job["classificador"], perguntas, transcricao, job.get("pergunta_id"))
         resultado = {
-            "itens": clf.itens,
+            "item": clf.item,
+            "pergunta_informada": bool(job.get("pergunta_id")),
             "metricas": {
                 "segundos_transcricao": round(seg_stt, 2),
                 "segundos_classificacao": round(clf.segundos, 2),
@@ -36,7 +37,9 @@ def processar(conn, job: dict) -> None:
             },
         }
         db.concluir_job(conn, job["id"], transcricao, resultado, time.perf_counter() - inicio)
-        print(f"[job {job['id']}] ok - {len(clf.itens)} pergunta(s) em {time.perf_counter() - inicio:.1f}s")
+        it = clf.item
+        alerta = " [REVISAR]" if it["revisar"] else ""
+        print(f"[job {job['id']}] ok - item {it['pergunta_id']} = {it['status']}{alerta} em {time.perf_counter() - inicio:.1f}s")
     except (ErroClassificacao, FileNotFoundError) as e:
         db.falhar_job(conn, job["id"], str(e), transcricao)
         print(f"[job {job['id']}] erro: {e}")
