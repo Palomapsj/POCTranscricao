@@ -18,20 +18,74 @@ data/audios/*.m4a ─► [worker] faster-whisper ─► transcrição ─► [cl
 
 ## Começo rápido com o Claude Code (recomendado)
 
-Este projeto traz uma skill (`.claude/skills/audio-poc`) que ensina o Claude Code a instalar, rodar e testar a PoC.
+Este projeto traz uma **skill do Claude Code**, a `audio-poc`. Ela é um manual que ensina o Claude a instalar,
+rodar, testar e diagnosticar esta PoC por você. Você conversa em português e o Claude executa os comandos.
 
-1. Instale o **Docker Desktop** (docker.com) e deixe-o aberto.
-2. Clone o repositório e abra a pasta no **Claude Code**: no app desktop, aba Code, ou `claude` no terminal dentro da pasta.
+### O que você precisa
+
+- **Docker Desktop** instalado (docker.com) e **aberto**.
+- **Claude Code**: o app desktop do Claude (aba **Code**) ou o `claude` no terminal.
+- **Git**, para clonar o repositório.
+- Opcional: uma chave da API Anthropic (para testar o classificador Claude). Sem ela, tudo roda localmente.
+
+### Passo a passo
+
+1. **Clone o repositório:**
    ```powershell
    git clone https://github.com/Palomapsj/POCTranscricao.git
-   cd POCTranscricao
    ```
-3. Peça: **`/audio-poc`**, ou simplesmente *"configure e teste a PoC de áudio"*.
+2. **Abra a pasta `POCTranscricao` no Claude Code:**
+   - **App desktop:** aba **Code** → selecione a pasta `POCTranscricao` como pasta de trabalho.
+   - **Terminal:** `cd POCTranscricao` e depois `claude`.
+3. **Chame a skill**, digitando no chat:
+   ```
+   /audio-poc
+   ```
+   Pedir em linguagem natural também funciona, por exemplo *"configure e teste a PoC de áudio"*. O Claude
+   reconhece e carrega a skill sozinho.
 
-O Claude verifica o Docker, cria o `.env`, sobe os containers, roda o teste com os 4 áudios de amostra
-(`data/amostras/`) e depois te ajuda a testar com áudios seus.
-**A chave da Anthropic é opcional**: sem ela, tudo roda localmente com o Ollama. Se for usar o Claude,
-cole a chave você mesmo no `.env`. Nunca mande a chave no chat.
+Não é preciso instalar a skill: ela vem dentro do projeto, em `.claude/skills/audio-poc/SKILL.md`, e o
+Claude Code a encontra automaticamente quando a pasta é aberta.
+
+### O que a skill faz por você
+
+Na primeira vez, o Claude segue esta ordem, explicando cada passo e pedindo sua confirmação quando precisa:
+
+1. **Verifica o ambiente:** se o Docker está aberto, se tem memória e disco suficientes.
+2. **Configura:** cria o `.env` e pergunta qual classificador você quer testar (Claude, só local ou os dois).
+3. **Sobe os containers** e baixa os modelos. Ele avisa antes: são ~2 GB do Whisper e ~5 GB do Ollama.
+4. **Roda o teste de fumaça** com os 4 áudios de amostra (`data/amostras/`). O esperado é 4 de 4 certos.
+5. **Te ajuda a testar com seus áudios** e explica o resultado: a transcrição, as perguntas identificadas
+   e o trecho de evidência.
+
+### Exemplos do que pedir
+
+Depois do setup, é só conversar. Alguns exemplos:
+
+| Você quer... | Peça algo como |
+|---|---|
+| Testar um áudio seu | *"Coloquei o arquivo `meu_audio.ogg` em data/audios, processa com o ollama e me explica o resultado"* |
+| Comparar os modelos | *"Roda a avaliação com claude e ollama e me diz qual foi melhor"* |
+| Usar suas perguntas | *"Troca a lista de perguntas por estas: ..."* |
+| Avaliar com áudios reais | *"Me ajuda a montar o gabarito e rodar a avaliação de qualidade"* |
+| Entender um erro | *"Deu erro no job 7, o que aconteceu?"* |
+| Ideias de teste | *"Me dá sugestões de falas para gravar e testar"* |
+| Encerrar | *"Desliga a PoC"* |
+
+### Chave da Anthropic (opcional)
+
+- **Sem chave:** tudo roda localmente com o Ollama (Qwen3), gratuito e sem enviar dados para fora.
+- **Com chave**, para testar o Claude Haiku: crie a sua em **console.anthropic.com → Settings → API Keys**
+  (com crédito em Billing) e **cole você mesmo** no arquivo `.env`, na linha `ANTHROPIC_API_KEY=`.
+  **Nunca mande a chave no chat.** A skill instrui o Claude a nunca pedir nem exibir a chave.
+  Cada pessoa usa a própria chave, porque o custo vai para a conta de quem é dona dela.
+
+### Atualizações
+
+Quando houver novidades no repositório, rode `git pull` na pasta, ou peça ao Claude: *"atualiza o projeto e
+reinicia a PoC"*.
+
+> Prefere fazer tudo manualmente, sem o Claude? Siga as seções abaixo.
 
 ## Pré-requisitos
 
