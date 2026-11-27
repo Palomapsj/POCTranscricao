@@ -1,0 +1,10 @@
+[
+  { "id": "adesao", "texto": "O paciente está tomando a medicação conforme prescrito?" },
+  { "id": "efeito_colateral", "texto": "O paciente relatou algum efeito colateral ou reação adversa?" },
+  { "id": "estoque", "texto": "O paciente tem medicação suficiente até a próxima entrega?" },
+  { "id": "entrega", "texto": "Houve algum problema com a entrega da medicação?" },
+  { "id": "consulta", "texto": "O paciente tem consulta médica agendada?" },
+  { "id": "duvida_aplicacao", "texto": "O paciente tem dúvidas sobre como aplicar ou tomar a medicação?" },
+  { "id": "bem_estar", "texto": "Como o paciente descreve seu estado de saúde geral?" },
+  { "id": "contato", "texto": "O paciente pediu para ser contatado ou atualizou dados de contato?" }
+]

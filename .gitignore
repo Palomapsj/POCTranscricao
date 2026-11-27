@@ -1,0 +1,8 @@
+.env
+data/audios/*
+!data/audios/.gitkeep
+data/cache/
+data/resultados/
+data/esperado.csv
+__pycache__/
+*.pyc

@@ -1,0 +1,6 @@
+faster-whisper>=1.1
+# PyAV mais novo removeu o parâmetro metadata_errors usado pelo faster-whisper 1.2.x
+av>=11,<16
+anthropic
+psycopg[binary]>=3.1
+requests>=2.31
