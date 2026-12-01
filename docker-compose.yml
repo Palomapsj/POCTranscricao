@@ -1,12 +1,13 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: poc
       POSTGRES_PASSWORD: poc
       POSTGRES_DB: audio_poc
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # só a própria máquina acessa (numa VPS, nunca exponha)
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -18,13 +19,15 @@ services:
 
   ollama:
     image: ollama/ollama:latest
+    restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434" # idem: o Ollama não tem autenticação
     volumes:
       - ollama:/root/.ollama
 
   worker:
     build: ./worker
+    restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgresql://poc:poc@postgres:5432/audio_poc
@@ -40,7 +43,50 @@ services:
         condition: service_started
     command: ["python", "-m", "app.worker"]
 
+  # API .NET do front-end. Aqui roda no modo "worker": os áudios entram na fila real e o worker processa.
+  # Usuários e auditorias ainda são mock (data/mock/estado.json), até a fase do banco.
+  api:
+    build: ./api
+    restart: unless-stopped
+    # Em produção, .env.api tem Jwt__Chave (mín. 32 caracteres). Localmente pode não existir.
+    env_file:
+      - path: .env.api
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${API_AMBIENTE:-Development}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Username=poc;Password=poc;Database=audio_poc
+      DataDir: /data
+      Ia__Modo: worker
+      Ia__ClassificadorPadrao: ${CLASSIFICADOR_PADRAO:-ollama}
+    ports:
+      - "127.0.0.1:5080:8080"   # na VPS, o acesso de fora é só pelo Caddy (serviço web)
+    volumes:
+      - ./data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Front em produção: build do Vite servido pelo Caddy, com HTTPS automático e /api -> api.
+  # Só sobe com o perfil "prod" (na VPS: COMPOSE_PROFILES=prod no .env). No dev, use o Vite (porta 5180).
+  web:
+    build: ./web
+    profiles: ["prod"]
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
 volumes:
   pgdata:
   ollama:
   whisper-models:
+  caddy-data:
+  caddy-config:

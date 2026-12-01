@@ -1,0 +1,15 @@
+# DOMINIO vem do .env (ex.: auditoria.seudominio.com.br ou 1-2-3-4.sslip.io).
+# Com um domínio de verdade apontando para a VPS, o Caddy emite o certificado HTTPS sozinho.
+{$DOMINIO} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

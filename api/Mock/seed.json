@@ -1,0 +1,23 @@
+{
+  "_comentario": "Dados de carga do modo mock. Senhas são só de teste, para desenvolvimento local.",
+  "clientes": [
+    { "id": "rede-accor", "nome": "Rede Accor" }
+  ],
+  "unidades": [
+    { "id": "accor-piloto", "clienteId": "rede-accor", "nome": "Hotel Accor — Unidade Piloto", "cidade": "São Paulo/SP" },
+    { "id": "accor-centro", "clienteId": "rede-accor", "nome": "Hotel Accor — Centro", "cidade": "São Paulo/SP" }
+  ],
+  "checklists": [
+    {
+      "id": "accor-seguranca-alimentar",
+      "nome": "Relatório de Auditoria em Segurança Alimentar — Rede Accor",
+      "clienteId": "rede-accor",
+      "arquivo": "perguntas.json"
+    }
+  ],
+  "usuarios": [
+    { "nome": "Ana Auditora", "email": "auditor@poc.local", "perfil": "auditor", "crn": "CRN-3 12345", "senha": "poc12345" },
+    { "nome": "Rui Revisor", "email": "revisor@poc.local", "perfil": "revisor", "crn": null, "senha": "poc12345" },
+    { "nome": "Alice Admin", "email": "admin@poc.local", "perfil": "admin", "crn": null, "senha": "poc12345" }
+  ]
+}

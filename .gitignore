@@ -6,3 +6,13 @@ data/resultados/
 data/esperado.csv
 __pycache__/
 *.pyc
+data/mock/
+
+# .NET
+api/bin/
+api/obj/
+
+# front
+web/node_modules/
+web/dist/
+.env.api

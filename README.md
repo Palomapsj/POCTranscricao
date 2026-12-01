@@ -196,3 +196,28 @@ data/
 
 No modo 100% local (Ollama), nada sai da máquina. Com o Claude, **só o texto transcrito** vai para a API
 da Anthropic, nunca o áudio.
+
+## Front-end e API (telas)
+
+Além da linha de comando, a PoC tem telas web para o auditor: login, lista de auditorias, nova auditoria
+(cliente → unidade → checklist), captura por voz ("segure para gravar"), relatório e gestão de usuários.
+
+| Parte | Pasta | Tecnologia | Detalhes |
+|---|---|---|---|
+| Front-end | `web/` | React + Vite + Tailwind (vermelho e preto, claro/escuro) | [web/README.md](web/README.md) |
+| API | `api/` | ASP.NET Core 8: login, usuários, auditorias, áudios e nota | [api/README.md](api/README.md) |
+| IA | `worker/` | Python (sem mudanças) | seções acima |
+
+Nesta fase, **usuários e auditorias são mockados** (JSON), e a API pode simular a IA, para testar as telas sem
+Docker:
+
+```powershell
+cd api; dotnet run              # API em http://localhost:5080 (IA simulada)
+```
+
+```powershell
+cd web; npm install; npm run dev    # telas em http://localhost:5180
+```
+
+Os usuários de teste (auditor, revisor e admin) estão em `api/Mock/seed.json`. Para usar a IA de verdade, rode
+a API com `Ia__Modo=worker` ou suba tudo com `docker compose up -d --build`.

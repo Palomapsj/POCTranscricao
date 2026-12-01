@@ -12,7 +12,8 @@ Um auditor de segurança alimentar visita a cozinha de um hotel da rede Accor e 
 2. classifica o item como `nao_conforme`, `parcial`, `conforme` ou `nao_se_aplica` e escreve o comentário;
 3. soma os pontos e gera a **nota da auditoria**.
 
-Hoje a PoC funciona pela linha de comando. **Ainda não existe API HTTP nem front-end.**
+A PoC roda pela linha de comando e também tem **front-end React** (`web/`) e **API .NET** (`api/`), por
+enquanto com usuários e auditorias mockados (ver "Front-end e API").
 
 ## Regras de negócio (decididas com a dona do projeto)
 
@@ -35,7 +36,8 @@ Hoje a PoC funciona pela linha de comando. **Ainda não existe API HTTP nem fron
 ## Arquitetura atual
 
 ```
-docker-compose.yml  ->  postgres (pgvector/pg16) + ollama + worker (Python 3.12)
+docker-compose.yml  ->  postgres (pgvector/pg16) + ollama + worker (Python 3.12) + api (.NET 8)
+web/ (React, roda com npm run dev)  ->  api  ->  tabela jobs  ->  worker
 ```
 
 - **Fila = tabela `jobs`** no Postgres (`SELECT ... FOR UPDATE SKIP LOCKED`). Colunas: `id`, `audio_path`
@@ -80,25 +82,30 @@ certos nos dois modos com o Ollama.
 Use a skill **`/audio-poc`** (`.claude/skills/audio-poc/SKILL.md`): ela cobre setup, teste de fumaça, fluxo de
 auditoria, avaliação e diagnóstico. Comandos `docker compose run` disparados pelo Claude Code precisam de `-T`.
 
-## Front-end (próxima fase)
+## Front-end e API (fase atual: dados mockados)
 
-Ainda não há decisão de stack. Pontos já levantados:
+**Divisão decidida com a dona do projeto:** Python só para a IA (o worker); **todo o resto é .NET**. Não há FastAPI.
 
-- O front precisa de uma **API HTTP** na frente do banco. Opções: ASP.NET Core (stack do time) ou FastAPI
-  (mesmo container Python). Endpoints mínimos sugeridos:
-  - `GET /perguntas`: questionário, para a tela de escolher o item;
-  - `POST /auditorias/{auditoria}/audios` (multipart: áudio + `pergunta_id` opcional + `classificador`): salva
-    em `data/audios/`, insere o job e retorna o `id`;
-  - `GET /jobs/{id}`: status e resultado, consultado por polling até `concluido` ou `erro`;
-  - `GET /auditorias/{auditoria}`: lista de jobs com o resultado de cada item;
-  - `GET /auditorias/{auditoria}/relatorio`: nota total e por seção (reusar `pontuacao.consolidar`);
-  - (futuro) `PATCH` para o revisor humano corrigir status ou comentário.
-- **Gravação no navegador:** `MediaRecorder` (gera webm/opus no Chrome e mp4 no Safari). O worker já aceita
-  esses formatos (PyAV).
-- Telas naturais: lista de seções e itens com o status de cada um → gravar o áudio de um item → ver a
-  transcrição, o status, o comentário e os pontos (com aviso de "revisar") → relatório da auditoria.
-- O processamento é assíncrono (~5 a 30 s por áudio no Ollama em CPU, ~2 s de classificação no Claude).
-  A interface deve mostrar "processando".
+```
+web/ (React 19 + Vite + Tailwind v4)  ->  api/ (ASP.NET Core 8)  ->  tabela jobs  ->  worker Python (Whisper + Claude/Ollama)
+```
+
+- **Ainda não há banco para usuários e auditorias** (decisão: trabalhar com JSON até validar as telas). A API usa
+  interfaces (`api/Dados/Repositorios.cs`) implementadas por `MockStore`: cadastros em `api/Mock/seed.json`
+  (inclui os usuários de teste), estado em `data/mock/estado.json` (fora do git). O worker continua lendo
+  `data/perguntas.json`, sem mudanças.
+- **`Ia:Modo`:** `mock` (padrão: resultado fictício, sem Docker) ou `worker` (fila real). Detalhes em `api/README.md`.
+- **Modelo:** cliente (rede) → unidade → checklist → auditoria (auditor; status `em_captura` → `em_revisao` |
+  `concluida`). Cada áudio é um job com `jobs.auditoria = chaveJobs` da auditoria (`web-<id>-<sufixo>`).
+- **Perfis:** auditor (cria e grava as próprias auditorias), revisor (vê todas), admin (tudo + usuários).
+  O próprio auditor cria a auditoria; agendar/atribuir para outro auditor ficou para depois.
+- **Nota:** `api/Dominio/Pontuacao.cs` replica `worker/app/pontuacao.py`. Se a regra mudar, mude nos dois.
+- **Itens críticos:** pontuação ≥ 400 (7.4, 9.7, 12.1, 15.3, 18.4).
+- **Visual:** vermelho e preto, Oswald + Work Sans, modo claro/escuro (tokens em `web/src/index.css`). O fluxo das
+  telas segue um app de checklist por voz mostrado pela dona do projeto.
+- **Portas:** API 5080, front 5180 (a 5173 é de outro projeto dela).
+- **Próximas fases:** banco para usuários e auditorias, fotos (câmera), exportar PDF, telas de cadastro
+  (clientes, unidades, checklists), revisor corrigindo itens (`PATCH`), agendamento de auditorias, migrar para .NET 10.
 
 ## Cuidados
 

@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens de cor (vermelho e preto). O tema é escolhido pelo atributo data-theme no <html>
+ * ("dark" ou "light"); as classes do Tailwind (bg-card, text-muted, border-border...) leem estas variáveis.
+ */
+:root,
+[data-theme='dark'] {
+  --bg: #121212;
+  --card: #1d1d1d;
+  --card2: #242424;
+  --text: #f2f2f2;
+  --muted: #9a9a9a;
+  --muted2: #6e6e6e;
+  --border: #2c2c2c;
+  --accent: #e3242b;
+  --accent-hover: #c91d23;
+  --accent-soft: #e3242b29;
+  --on-accent: #ffffff;
+  --success: #3ddc84;
+  --success-soft: #3ddc8424;
+  --warning: #e3b324;
+  --warning-soft: #e3b32424;
+  --info: #4fa3e3;
+  --info-soft: #4fa3e324;
+  --overlay: #000000b3;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f7f5f2;
+  --card: #ffffff;
+  --card2: #f0ece7;
+  --text: #1a1816;
+  --muted: #6e6862;
+  --muted2: #9c948c;
+  --border: #e4ded6;
+  --accent: #e3242b;
+  --accent-hover: #c91d23;
+  --accent-soft: #e3242b1a;
+  --on-accent: #ffffff;
+  --success: #1d9a5c;
+  --success-soft: #1d9a5c1f;
+  --warning: #a77a00;
+  --warning-soft: #e3b3242e;
+  --info: #2479bd;
+  --info-soft: #4fa3e324;
+  --overlay: #1a181680;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-muted2: var(--muted2);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-overlay: var(--overlay);
+  --font-display: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-sans: 'Work Sans', system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Rótulo pequeno em caixa alta, padrão da referência ("TELEFONE OU E-MAIL"). */
+@utility rotulo {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@utility titulo {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+/* Barra de rolagem discreta para as faixas horizontais (abas de seções). */
+@utility sem-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes pulso-gravando {
+  0% { box-shadow: 0 0 0 0 var(--accent-soft); }
+  70% { box-shadow: 0 0 0 22px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.gravando {
+  animation: pulso-gravando 1.2s ease-out infinite;
+}
+
+@media print {
+  .nao-imprimir { display: none !important; }
+  body { background: #fff; }
+}
